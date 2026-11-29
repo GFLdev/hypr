@@ -77,6 +77,38 @@ window.Bar label {
     margin-right: 16px;
 }
 
+.Brightness {
+    margin-left: 14px; /* 16px from the last workspace's text, minus its 2px margin */
+}
+
+.Brightness scale {
+    margin-left: 8px;
+    padding: 0;
+}
+
+.Brightness scale trough {
+    min-height: 4px;
+    border-radius: 2px;
+    border: none;
+    background-color: alpha(@fg, 0.25);
+}
+
+.Brightness scale highlight {
+    border-radius: 2px;
+    border: none;
+    background-color: @accent;
+}
+
+.Brightness scale slider {
+    min-width: 12px;
+    min-height: 12px;
+    margin: -4px;
+    border-radius: 50%;
+    border: none;
+    background: @fg;
+    box-shadow: 0 1px 3px alpha(black, 0.8);
+}
+
 /* A window asked for attention: blink red until it gets focused */
 @keyframes blink {
     50% {

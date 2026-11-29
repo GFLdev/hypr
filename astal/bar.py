@@ -108,12 +108,14 @@ class Workspaces(Gtk.Box):
             self.add(self.button(ws, ws == active))
 
     def button(self, ws, active):
+        # Not ws.get_clients(): its weak refs can point at a just-closed (freed) client and crash
+        clients = [c for c in Hyprland.get_default().get_clients() if c.get_workspace() == ws]
         classes = []
         if active:
             classes.append("active")
-        if ws.get_clients():
+        if clients:
             classes.append("occupied")
-        if any(c.get_address() in URGENT for c in ws.get_clients()):
+        if any(c.get_address() in URGENT for c in clients):
             classes.append("urgent")
 
         button = Gtk.Button(visible=True, label=ws.get_name())

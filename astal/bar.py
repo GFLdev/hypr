@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Status bar: a transparent bar at the top of every connected monitor, with
-# that monitor's workspaces, the playing media (main monitor only), the battery
-# (laptops only) and a clock.
+# that monitor's workspaces, the screen brightness (laptops only), the playing
+# media (main monitor only), the battery (laptops only) and a clock.
 # Bars come and go with the monitors (HDMI plugged in or out).
 #
 # Needs the Astal3 (lib/astal/gtk3), AstalHyprland (lib/hyprland) and
@@ -32,6 +32,7 @@ STYLE = Path(__file__).resolve().parent / "style.css"
 CLOCK_FORMAT = "%a %d %b  %H:%M"
 MAIN_MONITOR = "HDMI-A-1"  # as in hyprland.lua
 DISC_RPM = 100 / 3  # an LP's 33⅓
+BRIGHTNESS_ICONS = ["󰃞", "󰃟", "󰃠"]  # nf-md-brightness_5/6/7: low to high
 
 # Addresses of windows that asked for attention, until they get focused.
 # Shared by every bar; AstalHyprland only gives the "urgent" event, no state.
@@ -126,6 +127,73 @@ class Workspaces(Gtk.Box):
             lambda *_: Hyprland.get_default().message(f"dispatch hl.dsp.focus({{ workspace = {ws.get_id()} }})"),
         )
         return button
+
+
+def brightness():
+    """Backlight level 0-100 from FreeBSD's backlight(8), or None without one."""
+    try:
+        out = subprocess.run(["backlight", "-q"], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):  # no /dev/backlight: a desktop
+        return None
+    return int(out)
+
+
+class Brightness(Gtk.EventBox):
+    """Brightness icon, on laptops (Bar leaves it out when brightness() is None).
+    Hovering it slides out a slider that sets the level."""
+
+    def __init__(self):
+        super().__init__()
+        Astal.widget_set_class_names(self, ["Brightness"])
+        self.hovered = False
+
+        self.icon = Gtk.Label()
+        # From 1: 0 can turn the panel off, with no way to see the slider again
+        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 100, 5)
+        self.scale.set_draw_value(False)
+        self.scale.set_size_request(100, -1)
+        self.changed = self.scale.connect("value-changed", self.set_level)
+        self.revealer = Gtk.Revealer(
+            transition_type=Gtk.RevealerTransitionType.SLIDE_RIGHT,
+            transition_duration=200,
+        )
+        self.revealer.add(self.scale)
+
+        box = Gtk.Box()
+        box.add(self.icon)
+        box.add(self.revealer)
+        self.add(box)
+
+        self.connect("enter-notify-event", self.hover, True)
+        self.connect("leave-notify-event", self.hover, False)
+        self.sync()
+        # Polled to follow the brightness keys
+        source = GLib.timeout_add_seconds(2, self.sync)
+        self.connect("destroy", lambda *_: GLib.source_remove(source))
+
+    def hover(self, _, event, hovered):
+        if event.detail == Gdk.NotifyType.INFERIOR:  # moving onto the slider, still inside
+            return
+        self.hovered = hovered
+        self.revealer.set_reveal_child(hovered)
+
+    def set_level(self, scale):
+        level = round(scale.get_value())
+        subprocess.run(["backlight", str(level)], check=False)
+        self.show_level(level)
+
+    def show_level(self, level):
+        self.icon.set_label(BRIGHTNESS_ICONS[min(level * len(BRIGHTNESS_ICONS) // 100, len(BRIGHTNESS_ICONS) - 1)])
+        self.set_tooltip_text(f"{level}%")
+
+    def sync(self):
+        level = brightness()
+        # Not while hovered: the backlight rounds to its own steps, which would make the slider jump
+        if level is not None and not self.hovered:
+            with self.scale.handler_block(self.changed):
+                self.scale.set_value(level)
+            self.show_level(level)
+        return GLib.SOURCE_CONTINUE
 
 
 def active_player():
@@ -305,6 +373,11 @@ class Bar(Astal.Window):
         )
         Astal.widget_set_class_names(self, ["Bar"])
 
+        start = Gtk.Box(halign=Gtk.Align.START)
+        start.add(Workspaces(gdkmonitor))
+        if brightness() is not None:
+            start.add(Brightness())
+
         end = Gtk.Box(halign=Gtk.Align.END)
         if battery() is not None:
             end.add(Battery())
@@ -312,7 +385,7 @@ class Bar(Astal.Window):
 
         self.add(
             Astal.CenterBox(
-                start_widget=Workspaces(gdkmonitor),
+                start_widget=start,
                 center_widget=Media(gdkmonitor),
                 end_widget=end,
             )

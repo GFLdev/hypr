@@ -3,7 +3,8 @@
 #
 # FreeBSD caps Unix socket paths at 104 bytes. Hyprland's event socket is
 # $XDG_RUNTIME_DIR/hypr/<61-char signature>/.socket2.sock, which doesn't fit
-# under pam_xdg's /var/run/xdg/<username>, so use a shorter runtime dir.
+# under /var/run/xdg/<username>, so use a shorter runtime dir. Set after
+# ck-launch-session, which overwrites XDG_RUNTIME_DIR with that long one.
 set -eu
 
 rt=/tmp/xdg-$(id -u)
@@ -15,4 +16,4 @@ if [ -L "$rt" ] || [ ! -d "$rt" ] || [ ! -O "$rt" ]; then
 fi
 chmod 700 "$rt"
 
-XDG_RUNTIME_DIR=$rt exec ck-launch-session dbus-run-session start-hyprland
+exec ck-launch-session env XDG_RUNTIME_DIR="$rt" dbus-run-session start-hyprland

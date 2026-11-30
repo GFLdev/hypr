@@ -21,13 +21,16 @@ FreeBSD has no logind, so polkit uses ConsoleKit2 to find out which session an
 app belongs to. Start Hyprland from the tty as your user with:
 
 ```sh
-ck-launch-session dbus-run-session start-hyprland
+~/.config/hypr/scripts/start-hyprland.sh
 ```
 
-Without `ck-launch-session`, the autostart in `hyprland.lua` can't find a
-session ID to give the agent, and polkit refuses every request.
-`dbus-run-session` gives the session its own D-Bus session bus, which the bar
-needs to see media players (MPRIS).
+It runs `ck-launch-session dbus-run-session start-hyprland`. Without
+`ck-launch-session`, the autostart in `hyprland.lua` can't find a session ID to
+give the agent, and polkit refuses every request. `dbus-run-session` gives the
+session its own D-Bus session bus, which the bar needs to see media players
+(MPRIS). The script also points `XDG_RUNTIME_DIR` at `/tmp/xdg-<uid>`, because
+Hyprland's socket paths under `/var/run/xdg/<username>` are too long for
+FreeBSD, and the bar can't reach Hyprland without them.
 
 ## 3. Let polkitd see your processes
 

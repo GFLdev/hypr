@@ -77,12 +77,8 @@ window.Bar label {
     margin-right: 16px;
 }
 
-.Brightness {
-    margin-left: 14px; /* 16px from the last workspace's text, minus its 2px margin */
-}
-
 .Brightness scale {
-    margin-left: 8px;
+    margin-right: 8px;
     padding: 0;
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Status bar: a transparent bar at the top of every connected monitor, with
-# that monitor's workspaces, the screen brightness (laptops only), the playing
-# media (main monitor only), the battery (laptops only) and a clock.
+# that monitor's workspaces, the playing media (main monitor only), the screen
+# brightness (laptops only), the battery (laptops only) and a clock.
 # Bars come and go with the monitors (HDMI plugged in or out).
 #
 # Needs the Astal3 (lib/astal/gtk3), AstalHyprland (lib/hyprland) and
@@ -143,7 +143,9 @@ class Brightness(Gtk.EventBox):
     Hovering it slides out a slider that sets the level."""
 
     def __init__(self):
-        super().__init__()
+        # Margins set here: GTK3 CSS ignores them on an EventBox.
+        # The start one keeps the open slider off the media title.
+        super().__init__(margin_start=16, margin_end=16)
         Astal.widget_set_class_names(self, ["Brightness"])
         self.hovered = False
 
@@ -154,14 +156,15 @@ class Brightness(Gtk.EventBox):
         self.scale.set_size_request(100, -1)
         self.changed = self.scale.connect("value-changed", self.set_level)
         self.revealer = Gtk.Revealer(
-            transition_type=Gtk.RevealerTransitionType.SLIDE_RIGHT,
+            transition_type=Gtk.RevealerTransitionType.SLIDE_LEFT,
             transition_duration=200,
         )
         self.revealer.add(self.scale)
 
         box = Gtk.Box()
-        box.add(self.icon)
+        # Slider before the icon: it opens leftwards and the icon stays put next to the battery
         box.add(self.revealer)
+        box.add(self.icon)
         self.add(box)
 
         self.connect("enter-notify-event", self.hover, True)
@@ -375,10 +378,10 @@ class Bar(Astal.Window):
 
         start = Gtk.Box(halign=Gtk.Align.START)
         start.add(Workspaces(gdkmonitor))
-        if brightness() is not None:
-            start.add(Brightness())
 
         end = Gtk.Box(halign=Gtk.Align.END)
+        if brightness() is not None:
+            end.add(Brightness())
         if battery() is not None:
             end.add(Battery())
         end.add(Clock())

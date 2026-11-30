@@ -36,6 +36,7 @@ MAIN_MONITOR = "HDMI-A-1"  # as in hyprland.lua
 DISC_RPM = 100 / 3  # an LP's 33⅓
 # Phosphor codepoints, low to high
 BRIGHTNESS_ICONS = ["\ue474", "\ue472"]  # sun-dim, sun
+BATTERY_ICONS = ["\ue0be", "\ue0c4", "\ue0c6", "\ue0c2", "\ue0c0"]  # battery-empty/low/medium/high/full
 
 # Addresses of windows that asked for attention, until they get focused.
 # Shared by every bar; AstalHyprland only gives the "urgent" event, no state.
@@ -320,7 +321,7 @@ class Media(Gtk.Box):
 
 
 def battery():
-    """(percent, charging) from FreeBSD's ACPI battery, or None without one."""
+    """(percent, state) from FreeBSD's ACPI battery, or None without one."""
     try:
         out = subprocess.run(
             ["sysctl", "-n", "hw.acpi.battery.units", "hw.acpi.battery.life", "hw.acpi.battery.state"],
@@ -333,11 +334,13 @@ def battery():
     units, life, state = map(int, out.split())
     if units == 0:  # laptop with the battery taken out
         return None
-    return life, bool(state & 2)  # state bit 2 = charging
+    # State bits: 1 = discharging, 2 = charging; neither = on AC and not charging (full)
+    return life, "Charging" if state & 2 else "Discharging" if state & 1 else "Plugged in"
 
 
 class Battery(Gtk.Label):
-    """Battery charge, on laptops (Bar leaves it out when battery() is None)."""
+    """Battery icon by charge, on laptops (Bar leaves it out when battery() is None).
+    The tooltip says the state and percentage."""
 
     def __init__(self):
         super().__init__()
@@ -349,8 +352,9 @@ class Battery(Gtk.Label):
     def sync(self):
         status = battery()
         if status is not None:
-            life, charging = status
-            self.set_label(f"{'CHR' if charging else 'BAT'} {life}%")
+            life, state = status
+            self.set_label(BATTERY_ICONS[min(life * len(BATTERY_ICONS) // 100, len(BATTERY_ICONS) - 1)])
+            self.set_tooltip_text(f"{state}: {life}%")
         return GLib.SOURCE_CONTINUE
 
 

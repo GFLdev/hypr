@@ -78,6 +78,7 @@ window.Bar label {
 }
 
 /* The icons (codepoints in bar.py) */
+.Battery,
 .Brightness label {
     font-family: "Phosphor";
 }

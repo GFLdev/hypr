@@ -77,6 +77,11 @@ window.Bar label {
     margin-right: 16px;
 }
 
+/* The icons (codepoints in bar.py) */
+.Brightness label {
+    font-family: "Phosphor";
+}
+
 .Brightness scale {
     margin-right: 8px;
     padding: 0;

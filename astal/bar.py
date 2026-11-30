@@ -7,6 +7,8 @@
 # Needs the Astal3 (lib/astal/gtk3), AstalHyprland (lib/hyprland) and
 # AstalMpris (lib/mpris) libraries from https://github.com/aylur/astal, plus
 # py-gobject. Players are only seen inside a D-Bus session (dbus-run-session).
+# Icons come from the Phosphor font (regular weight, family "Phosphor"), from
+# https://github.com/phosphor-icons/web, installed in ~/.local/share/fonts.
 
 import math
 import subprocess
@@ -32,7 +34,8 @@ STYLE = Path(__file__).resolve().parent / "style.css"
 CLOCK_FORMAT = "%a %d %b  %H:%M"
 MAIN_MONITOR = "HDMI-A-1"  # as in hyprland.lua
 DISC_RPM = 100 / 3  # an LP's 33⅓
-BRIGHTNESS_ICONS = ["󰃞", "󰃟", "󰃠"]  # nf-md-brightness_5/6/7: low to high
+# Phosphor codepoints, low to high
+BRIGHTNESS_ICONS = ["\ue474", "\ue472"]  # sun-dim, sun
 
 # Addresses of windows that asked for attention, until they get focused.
 # Shared by every bar; AstalHyprland only gives the "urgent" event, no state.

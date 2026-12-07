@@ -647,6 +647,15 @@ hl.layer_rule({
     animation    = "popin 90%",
 })
 
+-- dunst: blur behind its 0.8 background, skipping the transparent rounded corners
+hl.layer_rule({
+    name  = "dunst",
+    match = { namespace = "^notifications$" },
+
+    blur         = true,
+    ignore_alpha = 0.5,
+})
+
 -- Hyprland-run windowrule
 hl.window_rule({
     name  = "move-hyprland-run",

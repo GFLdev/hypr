@@ -151,6 +151,11 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("pgrep -x hyprlauncher >/dev/null || hyprlauncher -d")
 end)
 
+-- Notifications (~/.config/dunst/dunstrc, symlinked from ~/Repos/shell/config/dunst)
+hl.on("hyprland.start", function ()
+    hl.exec_cmd("pgrep -x dunst >/dev/null || dunst")
+end)
+
 -- Status bar, one per monitor (astal/bar.py, styled by astal/style.css)
 hl.on("hyprland.start", function ()
     -- Matches python running the script, not e.g. an editor that has it open

@@ -151,7 +151,7 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("pgrep -x hyprlauncher >/dev/null || hyprlauncher -d")
 end)
 
--- Notifications (~/.config/dunst/dunstrc, symlinked from ~/Repos/shell/config/dunst)
+-- Notifications (~/.config/dunst/dunstrc, installed by `make install` in ~/Repos/shell)
 hl.on("hyprland.start", function ()
     hl.exec_cmd("pgrep -x dunst >/dev/null || dunst")
 end)

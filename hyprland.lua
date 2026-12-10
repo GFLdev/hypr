@@ -116,6 +116,7 @@ end
 --   hypridle        idle lock (hypridle.conf)
 --   hyprpolkitagent password dialog when an app needs root (hyprtoolkit.conf)
 --   hyprlauncher    launcher daemon, so SUPER + D opens instantly (hyprlauncher.conf)
+--   dunst           notifications (~/Repos/shell/config/dunst/dunstrc)
 --   astal-bar       status bar, one per monitor (astal/bar.py, astal/style.css)
 -- Restart one with `systemctl --user restart <name>` (or the Makefile targets).
 
@@ -560,6 +561,15 @@ hl.layer_rule({
     blur         = true,
     ignore_alpha = 0.5,
     animation    = "popin 90%",
+})
+
+-- dunst: blur behind its 0.8 background, skipping the transparent rounded corners
+hl.layer_rule({
+    name  = "dunst",
+    match = { namespace = "^notifications$" },
+
+    blur         = true,
+    ignore_alpha = 0.5,
 })
 
 -- Hyprland-run windowrule

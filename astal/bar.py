@@ -4,11 +4,10 @@
 # brightness (laptops only), the battery (laptops only) and a clock.
 # Bars come and go with the monitors (HDMI plugged in or out).
 #
-# Needs the Astal3 (lib/astal/gtk3), AstalHyprland (lib/hyprland) and
-# AstalMpris (lib/mpris) libraries from https://github.com/aylur/astal, plus
-# py-gobject. Players are only seen inside a D-Bus session (dbus-run-session).
-# Icons come from the Phosphor font (regular weight, family "Phosphor"), from
-# https://github.com/phosphor-icons/web, installed in ~/.local/share/fonts.
+# Run by the astal-bar systemd user unit from ~/Repos/nixos/home.nix, which wraps
+# python with py-gobject and the Astal3, AstalHyprland and AstalMpris libraries
+# (https://github.com/aylur/astal). Icons come from the Phosphor font (regular
+# weight, family "Phosphor"), installed by ~/Repos/nixos/modules/common.nix.
 
 import math
 import subprocess
@@ -134,12 +133,15 @@ class Workspaces(Gtk.Box):
 
 
 def brightness():
-    """Backlight level 0-100 from FreeBSD's backlight(8), or None without one."""
+    """Backlight level 0-100 from brightnessctl, or None without a backlight."""
     try:
-        out = subprocess.run(["backlight", "-q"], capture_output=True, text=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):  # no /dev/backlight: a desktop
+        # Machine-readable: device,class,current,percent%,max
+        out = subprocess.run(
+            ["brightnessctl", "-m", "-c", "backlight", "info"], capture_output=True, text=True, check=True
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):  # no backlight device: a desktop
         return None
-    return int(out)
+    return int(out.split(",")[3].rstrip("%"))
 
 
 class Brightness(Gtk.EventBox):
@@ -186,7 +188,7 @@ class Brightness(Gtk.EventBox):
 
     def set_level(self, scale):
         level = round(scale.get_value())
-        subprocess.run(["backlight", str(level)], check=False)
+        subprocess.run(["brightnessctl", "-q", "-c", "backlight", "set", f"{level}%"], check=False)
         self.show_level(level)
 
     def show_level(self, level):
@@ -320,22 +322,22 @@ class Media(Gtk.Box):
         self.cover.set_playing(player.get_playback_status() == Mpris.PlaybackStatus.PLAYING)
 
 
-def battery():
-    """(percent, state) from FreeBSD's ACPI battery, or None without one."""
-    try:
-        out = subprocess.run(
-            ["sysctl", "-n", "hw.acpi.battery.units", "hw.acpi.battery.life", "hw.acpi.battery.state"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-    except (OSError, subprocess.CalledProcessError):  # no such sysctl: a desktop
-        return None
-    units, life, state = map(int, out.split())
-    if units == 0:  # laptop with the battery taken out
-        return None
-    # State bits: 1 = discharging, 2 = charging; neither = on AC and not charging (full)
-    return life, "Charging" if state & 2 else "Discharging" if state & 1 else "Plugged in"
+def battery(supplies=Path("/sys/class/power_supply")):
+    """(percent, state) of the laptop's battery, or None without one."""
+    for supply in sorted(supplies.glob("*")):
+        try:
+            if (supply / "type").read_text().strip() != "Battery":
+                continue
+            # Mice and headsets report scope Device; the laptop's own has none or System
+            if (supply / "scope").exists() and (supply / "scope").read_text().strip() == "Device":
+                continue
+            life = int((supply / "capacity").read_text())
+            status = (supply / "status").read_text().strip()
+        except (OSError, ValueError):  # battery taken out mid-read, or not reporting
+            continue
+        # Neither charging nor discharging ("Full", "Not charging"): on AC
+        return life, status if status in ("Charging", "Discharging") else "Plugged in"
+    return None
 
 
 class Battery(Gtk.Label):

@@ -1,0 +1,12 @@
+# Session env, read by UWSM before Hyprland starts, so apps started as systemd units
+# get it too. Linked to ~/.config/uwsm/env by ~/Repos/nixos/home.nix.
+
+# White cursor from MonoIcons (XCursor only, hyprcursor falls back to it).
+# GTK and X apps get it from home.nix (home.pointerCursor).
+export XCURSOR_THEME=MonoIcons
+export XCURSOR_SIZE=24
+export HYPRCURSOR_THEME=MonoIcons
+export HYPRCURSOR_SIZE=24
+
+# Qt apps take icons, cursor and colors from the GTK settings
+export QT_QPA_PLATFORMTHEME=gtk3

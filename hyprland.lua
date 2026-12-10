@@ -78,9 +78,9 @@ hl.monitor({
 ---- MY PROGRAMS ----
 ---------------------
 
--- Set programs that you use
-local terminal    = "kitty"
-local fileManager = "kitty nnn"
+-- Set programs that you use. `uwsm app --` gives each its own systemd scope.
+local terminal    = "uwsm app -- kitty"
+local fileManager = "uwsm app -- kitty nnn"
 local menu        = "hyprlauncher"
 local locker      = "pgrep -x hyprlock >/dev/null || hyprlock" -- config in hyprlock.conf
 
@@ -110,52 +110,14 @@ end
 --   hl.exec_cmd("waybar & hyprpaper & firefox")
 -- end)
 
--- No systemd user session here, so PipeWire has to be started by hand.
--- pipewire spawns WirePlumber itself (pipewire.conf.d/10-wireplumber.conf),
--- so don't start it here or two session managers end up fighting.
--- pipewire-pulse exits if the PipeWire socket isn't up yet, so wait for it.
-hl.on("hyprland.start", function ()
-    hl.exec_cmd([[
-        pgrep -x pipewire >/dev/null || pipewire &
-        for _ in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/pipewire-0" ] && break; sleep 0.1; done
-        pgrep -x pipewire-pulse >/dev/null || pipewire-pulse &
-    ]])
-end)
-
--- Wallpapers (config in hyprpaper.conf)
-hl.on("hyprland.start", function ()
-    hl.exec_cmd("pgrep -x hyprpaper >/dev/null || hyprpaper")
-end)
-
--- Polkit agent, asks for the password when an app needs root (styled by hyprtoolkit.conf).
--- No logind here: the agent only reads the session from XDG_SESSION_ID, so take it
--- from ConsoleKit2. Needs Hyprland started with `ck-launch-session dbus-run-session start-hyprland`.
--- System setup for a new machine: docs/polkit.md
-hl.on("hyprland.start", function ()
-    hl.exec_cmd([[
-        pgrep -x hyprpolkitagent >/dev/null && exit
-        session=$(echo $(dbus-send --system --print-reply=literal \
-            --dest=org.freedesktop.ConsoleKit /org/freedesktop/ConsoleKit/Manager \
-            org.freedesktop.ConsoleKit.Manager.GetCurrentSession))
-        XDG_SESSION_ID=${session##*/} exec /usr/local/libexec/hyprpolkitagent
-    ]])
-end)
-
--- Lock the screen when idle (config in hypridle.conf)
-hl.on("hyprland.start", function ()
-    hl.exec_cmd("pgrep -x hypridle >/dev/null || hypridle")
-end)
-
--- Launcher daemon, so SUPER + D opens instantly (config in hyprlauncher.conf)
-hl.on("hyprland.start", function ()
-    hl.exec_cmd("pgrep -x hyprlauncher >/dev/null || hyprlauncher -d")
-end)
-
--- Status bar, one per monitor (astal/bar.py, styled by astal/style.css)
-hl.on("hyprland.start", function ()
-    -- Matches python running the script, not e.g. an editor that has it open
-    hl.exec_cmd("pgrep -f 'python[0-9.]* .*astal/bar\\.py' >/dev/null || ~/.config/hypr/astal/bar.py")
-end)
+-- Nothing here: the session's daemons are systemd user units from ~/Repos/nixos/home.nix,
+-- started by UWSM with graphical-session.target. PipeWire is a NixOS service.
+--   hyprpaper       wallpapers (hyprpaper.conf)
+--   hypridle        idle lock (hypridle.conf)
+--   hyprpolkitagent password dialog when an app needs root (hyprtoolkit.conf)
+--   hyprlauncher    launcher daemon, so SUPER + D opens instantly (hyprlauncher.conf)
+--   astal-bar       status bar, one per monitor (astal/bar.py, astal/style.css)
+-- Restart one with `systemctl --user restart <name>` (or the Makefile targets).
 
 
 -------------------------------
@@ -164,14 +126,8 @@ end)
 
 -- See https://wiki.hypr.land/Configuring/Advanced-and-Cool/Environment-variables/
 
--- White cursor from ~/.icons/MonoIcons (XCursor only, hyprcursor falls back to it).
--- Also set for GTK (gsettings, gtk-3.0/settings.ini) and X apps (~/.icons/default).
-hl.env("XCURSOR_THEME", "MonoIcons")
-hl.env("XCURSOR_SIZE", "24")
-hl.env("HYPRCURSOR_THEME", "MonoIcons")
-hl.env("HYPRCURSOR_SIZE", "24")
--- Qt apps take icons/cursor from the GTK settings (scripts/icons/5-qt.sh)
-hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
+-- None here: under UWSM, hl.env() wouldn't reach apps started as systemd units.
+-- The cursor and Qt theme vars are in uwsm/env (linked to ~/.config/uwsm/env).
 
 
 -----------------------
@@ -362,46 +318,10 @@ hl.config({
         touchpad = {
             natural_scroll = true,
             scroll_factor  = 0.7, -- a bit slower than the default 1.0
+            disable_while_typing = true,
         },
     },
 })
-
--- Touchpad off while typing. libinput's own disable_while_typing only pairs the
--- touchpad with the built-in keyboard and doesn't kick in here, so do it by hand:
--- any key press (modifiers aside, so SUPER + drag still works) turns the
--- touchpad off until no key has been pressed for typingIdleMs.
--- Device names from `hyprctl devices`.
-local touchpad     = office and "pnp0c50:08-0911:5289-touchpad" or nil
-local typingIdleMs = 500
--- xkb keycodes of Ctrl, Shift, Alt, AltGr and Super
-local modifierKeys = { [37] = true, [50] = true, [62] = true, [64] = true,
-                       [105] = true, [108] = true, [133] = true, [134] = true }
-
-if touchpad then
-    local touchpadOff = false
-    local typingTimer -- made on the first key press, hl.timer crashes while the config loads
-
-    local function touchpadOn()
-        typingTimer:set_enabled(false)
-        touchpadOff = false
-        hl.device({ name = touchpad, enabled = true })
-    end
-
-    hl.on("input.keyboard.key", function (keycode, _, state)
-        if state ~= 1 or modifierKeys[keycode] then
-            return
-        end
-        if not touchpadOff then
-            touchpadOff = true
-            hl.device({ name = touchpad, enabled = false })
-        end
-        if typingTimer then
-            typingTimer:set_enabled(true) -- restarts the countdown
-        else
-            typingTimer = hl.timer(touchpadOn, { timeout = typingIdleMs, type = "repeat" })
-        end
-    end)
-end
 
 hl.gesture({
     fingers = 3,
@@ -429,7 +349,7 @@ local mainMod = "SUPER" -- dwm MODKEY (Mod4Mask)
 hl.bind(mainMod .. " + D",              hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + Return",         hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd(terminal .. " tmux"))
-hl.bind("Print", hl.dsp.exec_cmd('grim -g "$(slurp -d)" - | wl-copy'))
+hl.bind("Print", hl.dsp.exec_cmd([[uwsm app -- sh -c 'grim -g "$(slurp -d)" - | wl-copy']]))
 
 -- Stack focus (focusstack), works in both master and monocle
 hl.bind(mainMod .. " + J", hl.dsp.layout("cyclenext"))
